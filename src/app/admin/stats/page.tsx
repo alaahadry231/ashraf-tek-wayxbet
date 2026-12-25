@@ -6,6 +6,20 @@ import { sql } from "@/lib/db";
 
 export const instant = false;
 
+const PAGE_NAMES: Record<string, string> = {
+  "/": "الصفحة الرئيسية",
+  "/packages": "البكجات",
+  "/our-packages": "معرض بكجاتنا",
+  "/matches": "مباريات اليوم",
+  "/matches/tomorrow": "مباريات الغد",
+  "/bots": "البوتات",
+  "/about": "من نحن",
+};
+
+function getPageLabel(path: string): string {
+  return PAGE_NAMES[path] || path;
+}
+
 export default async function AdminStatsPage() {
   const session = await getAdminSession();
   if (!session) redirect("/admin");
@@ -75,9 +89,7 @@ export default async function AdminStatsPage() {
                 key={p.path}
                 className="flex items-center justify-between rounded-xl border border-[#262730] bg-[#0A0A0D] px-4 py-3 text-sm"
               >
-                <span className="font-mono text-white" dir="ltr">
-                  {p.path}
-                </span>
+                <span className="font-bold text-white">{getPageLabel(p.path)}</span>
                 <span className="font-black text-[#FF3B52]">{p.views}</span>
               </div>
             ))}
