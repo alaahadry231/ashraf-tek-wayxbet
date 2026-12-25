@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X, Send, ShieldCheck } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import NotificationsBell from "@/components/NotificationsBell";
 
 const NAV_LINKS = [
   { href: "/", label: "الرئيسية" },
@@ -22,7 +23,6 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-[#262730]/80 bg-[#0A0A0D]/90 backdrop-blur-md">
       <div className="mx-auto flex h-18 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* اللوغو والاسم */}
         <Link href="/" className="flex items-center gap-3 group" onClick={() => setOpen(false)}>
           <div className="relative h-11 w-11 overflow-hidden rounded-full border-2 border-[#FF1E38] shadow-[0_0_16px_rgba(255,30,56,0.45)] transition-transform group-hover:scale-105">
             <img
@@ -45,7 +45,6 @@ export default function Navbar() {
           </div>
         </Link>
 
-        {/* روابط الديسكتوب */}
         <nav className="hidden items-center gap-1 md:flex">
           {NAV_LINKS.map((link) => {
             const isActive =
@@ -68,8 +67,8 @@ export default function Navbar() {
           })}
         </nav>
 
-        {/* أزرار اليسار */}
         <div className="hidden items-center gap-2.5 md:flex">
+          <NotificationsBell />
           <Link
             href="/admin"
             title="لوحة الإدارة"
@@ -88,18 +87,19 @@ export default function Navbar() {
           </a>
         </div>
 
-        {/* زر القائمة للجوال */}
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#262730] bg-[#16171E] text-white md:hidden"
-          aria-label="فتح القائمة"
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2 md:hidden">
+          <NotificationsBell />
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#262730] bg-[#16171E] text-white"
+            aria-label="فتح القائمة"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
-      {/* قائمة الجوال */}
       {open && (
         <div className="border-t border-[#262730] bg-[#111216] px-4 py-3 md:hidden">
           <nav className="flex flex-col gap-1.5">

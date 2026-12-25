@@ -1,0 +1,26 @@
+{
+  "name": "Ashraf Tek WayXbet",
+  "short_name": "Ashraf Tek",
+  "description": "منصة Ashraf Tek WayXbet لمتابعة المباريات، البكجات المميزة، وبوتات الخدمات السريعة.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0A0A0D",
+  "theme_color": "#FF1E38",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/images/logo.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/logo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}
