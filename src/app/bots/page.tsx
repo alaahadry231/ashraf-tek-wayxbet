@@ -1,6 +1,7 @@
-import { Bot, ExternalLink } from "lucide-react";
+import { Bot } from "lucide-react";
 import { sql } from "@/lib/db";
 import { BRAND } from "@/lib/brand";
+import BotClickLink from "@/components/BotClickLink";
 
 export const instant = false;
 
@@ -67,15 +68,7 @@ export default async function BotsPage() {
                   {bot.description}
                 </p>
               )}
-              <a
-                href={bot.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-5 inline-flex items-center justify-center gap-2 rounded-xl bg-[#FF1E38] px-4 py-2.5 text-sm font-bold text-white shadow-[0_0_16px_rgba(255,30,56,0.3)] transition hover:bg-[#FF3B52]"
-              >
-                <span>تشغيل البوت</span>
-                <ExternalLink className="h-4 w-4" />
-              </a>
+              <BotClickLink botId={bot.id} botName={bot.name} href={bot.link} />
             </div>
           ))}
         </div>

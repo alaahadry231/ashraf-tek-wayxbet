@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BarChart3, Monitor, Smartphone, Globe } from "lucide-react";
+import { ArrowRight, BarChart3, Monitor, Smartphone, Globe, Bot } from "lucide-react";
 import { getAdminSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
 
@@ -39,6 +39,19 @@ export default async function AdminStatsPage() {
     LIMIT 10
   `) as { path: string; views: number }[];
 
+  let topBots: { bot_name: string; clicks: number }[] = [];
+  try {
+    topBots = (await sql`
+      SELECT bot_name, COUNT(*)::int AS clicks
+      FROM bot_clicks
+      GROUP BY bot_id, bot_name
+      ORDER BY clicks DESC
+      LIMIT 10
+    `) as { bot_name: string; clicks: number }[];
+  } catch {
+    topBots = [];
+  }
+
   const total = Number(totalRow?.count ?? 0);
   const mobile = Number(mobileRow?.count ?? 0);
   const desktop = Number(desktopRow?.count ?? 0);
@@ -74,27 +87,52 @@ export default async function AdminStatsPage() {
         </div>
       </div>
 
-      <div className="card-surface rounded-2xl p-6">
-        <h2 className="mb-4 flex items-center gap-2 text-lg font-extrabold text-white">
-          <Globe className="h-5 w-5 text-[#FF3B52]" />
-          <span>أكثر الصفحات زيارة</span>
-        </h2>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="card-surface rounded-2xl p-6">
+          <h2 className="mb-4 flex items-center gap-2 text-lg font-extrabold text-white">
+            <Globe className="h-5 w-5 text-[#FF3B52]" />
+            <span>أكثر الصفحات زيارة</span>
+          </h2>
 
-        {topPages.length === 0 ? (
-          <p className="text-sm text-[#B3B3BC]">لسا ما تسجلت زيارات.</p>
-        ) : (
-          <div className="space-y-2.5">
-            {topPages.map((p) => (
-              <div
-                key={p.path}
-                className="flex items-center justify-between rounded-xl border border-[#262730] bg-[#0A0A0D] px-4 py-3 text-sm"
-              >
-                <span className="font-bold text-white">{getPageLabel(p.path)}</span>
-                <span className="font-black text-[#FF3B52]">{p.views}</span>
-              </div>
-            ))}
-          </div>
-        )}
+          {topPages.length === 0 ? (
+            <p className="text-sm text-[#B3B3BC]">لسا ما تسجلت زيارات.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {topPages.map((p) => (
+                <div
+                  key={p.path}
+                  className="flex items-center justify-between rounded-xl border border-[#262730] bg-[#0A0A0D] px-4 py-3 text-sm"
+                >
+                  <span className="font-bold text-white">{getPageLabel(p.path)}</span>
+                  <span className="font-black text-[#FF3B52]">{p.views}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="card-surface rounded-2xl p-6">
+          <h2 className="mb-4 flex items-center gap-2 text-lg font-extrabold text-white">
+            <Bot className="h-5 w-5 text-[#FF3B52]" />
+            <span>أكثر البوتات نقراً</span>
+          </h2>
+
+          {topBots.length === 0 ? (
+            <p className="text-sm text-[#B3B3BC]">لسا ما تسجلت نقرات على البوتات.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {topBots.map((b) => (
+                <div
+                  key={b.bot_name}
+                  className="flex items-center justify-between rounded-xl border border-[#262730] bg-[#0A0A0D] px-4 py-3 text-sm"
+                >
+                  <span className="font-bold text-white">{b.bot_name}</span>
+                  <span className="font-black text-[#FF3B52]">{b.clicks}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
