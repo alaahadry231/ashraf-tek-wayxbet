@@ -177,15 +177,21 @@ export default function MatchAnalysisModal({
                   <FormDots form={analysis.homeForm} />
                 </div>
 
-                <div className="rounded-2xl border border-[#FF1E38]/40 bg-[#FF1E38]/10 px-5 py-3">
+                                <div className="rounded-2xl border border-[#FF1E38]/40 bg-[#FF1E38]/10 px-5 py-3">
                   <p className="text-[11px] font-bold text-[#FF3B52]">النتيجة المتوقعة</p>
-                  <p className="mt-1 text-3xl font-black text-white" dir="ltr">
-                    {analysis.expectedScore}
+                  <p className="mt-1 flex items-center justify-center gap-2 text-3xl font-black text-white">
+                    <span>{analysis.expectedScore.split("-")[0]?.trim()}</span>
+                    <span className="text-[#FF3B52]">-</span>
+                    <span>{analysis.expectedScore.split("-")[1]?.trim()}</span>
                   </p>
-                  <p className="mt-1 text-[10px] text-[#B3B3BC]" dir="ltr">
-                    xG: {analysis.homeXG} - {analysis.awayXG}
+                  <p className="mt-1 flex items-center justify-center gap-1.5 text-[10px] text-[#B3B3BC]">
+                    <span>{analysis.homeXG}</span>
+                    <span>-</span>
+                    <span>{analysis.awayXG}</span>
+                    <span className="mr-1">:xG</span>
                   </p>
                 </div>
+
 
                 <div className="flex flex-col items-center gap-2">
                   {match.awayLogo && (
