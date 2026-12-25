@@ -2,6 +2,20 @@ import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
 
+type PackageStatus = "pending" | "won" | "lost";
+
+function normalizeStatus(status?: string | null): PackageStatus {
+  if (status === "won") return "won";
+  if (status === "lost") return "lost";
+  return "pending";
+}
+
+function statusLabel(status: PackageStatus): string {
+  if (status === "won") return "✅ <b>الحالة: رابح</b>";
+  if (status === "lost") return "❌ <b>الحالة: خاسر</b>";
+  return "⏳ <b>الحالة: قيد الانتظار</b>";
+}
+
 function normalizeUrls(input: unknown, fallback?: string | null): string[] {
   const arr = Array.isArray(input)
     ? input.map((u) => String(u ?? "").trim()).filter(Boolean)
@@ -11,7 +25,7 @@ function normalizeUrls(input: unknown, fallback?: string | null): string[] {
   return [];
 }
 
-async function sendPackageToTelegram(pkg: {
+function buildTelegramPayload(pkg: {
   id: number;
   title: string;
   description?: string | null;
@@ -19,14 +33,10 @@ async function sendPackageToTelegram(pkg: {
   price?: string | null;
   image_url?: string | null;
   image_urls?: string[] | null;
+  status?: string | null;
 }) {
-  const token = process.env.TELEGRAM_CHANNEL_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHANNEL_ID;
-  if (!token || !chatId) {
-    return { sent: false, reason: "توكن بوت القناة أو معرف القناة ناقص في .env.local" };
-  }
-
-  const lines = [`🔥 <b>${pkg.title}</b>`];
+  const st = normalizeStatus(pkg.status);
+  const lines = [`🔥 <b>${pkg.title}</b>`, statusLabel(st)];
   if (pkg.odds) lines.push(`🎯 <b>الريت:</b> ${pkg.odds}`);
   if (pkg.price) lines.push(`🔑 <b>الكود:</b> <code>${pkg.price}</code>`);
   if (pkg.description) lines.push(`\n${pkg.description}`);
@@ -44,14 +54,12 @@ async function sendPackageToTelegram(pkg: {
     : "https://ashraf-tek-wayxbet.vercel.app";
 
   const payload: Record<string, unknown> = {
-    chat_id: chatId,
     text,
     parse_mode: "HTML",
     disable_web_page_preview: true,
   };
 
-  const buttonAdded = images.length > 0;
-  if (buttonAdded) {
+  if (images.length > 0) {
     payload.reply_markup = {
       inline_keyboard: [
         [
@@ -65,33 +73,77 @@ async function sendPackageToTelegram(pkg: {
     };
   }
 
+  return payload;
+}
+
+async function sendPackageToTelegram(pkg: any) {
+  const token = process.env.TELEGRAM_CHANNEL_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHANNEL_ID;
+  if (!token || !chatId) {
+    return { sent: false, reason: "توكن بوت القناة أو معرف القناة ناقص" };
+  }
+
+  const payload = {
+    chat_id: chatId,
+    ...buildTelegramPayload(pkg),
+  };
+
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    return { sent: false, reason: err.description || "فشل الإرسال لتيليغرام" };
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    return { sent: false, reason: data?.description || "فشل الإرسال لتيليغرام" };
   }
 
-  return {
-    sent: true,
-    imagesCount: images.length,
-    buttonAdded,
-    url: `${siteBase}/packages?show=${pkg.id}`,
+  const messageId = data?.result?.message_id ?? null;
+  if (messageId) {
+    await sql`
+      UPDATE packages
+      SET telegram_message_id = ${Number(messageId)}
+      WHERE id = ${Number(pkg.id)}
+    `;
+  }
+
+  return { sent: true, messageId };
+}
+
+async function editPackageInTelegram(pkg: any) {
+  const token = process.env.TELEGRAM_CHANNEL_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHANNEL_ID;
+  const messageId = pkg.telegram_message_id;
+  if (!token || !chatId || !messageId) {
+    return { edited: false, reason: "البكج مو مرتبط برسالة قناة قديمة" };
+  }
+
+  const payload = {
+    chat_id: chatId,
+    message_id: Number(messageId),
+    ...buildTelegramPayload(pkg),
   };
+
+  const res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.ok) {
+    return { edited: false, reason: data?.description || "فشل تعديل رسالة القناة" };
+  }
+  return { edited: true };
 }
 
 export async function GET() {
   const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-  }
+  if (!session) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
 
   const rows = await sql`
-    SELECT id, title, description, odds, price, image_url, image_urls, status, is_active, created_at
+    SELECT id, title, description, odds, price, image_url, image_urls, status, telegram_message_id, is_active, created_at
     FROM packages
     ORDER BY created_at DESC
   `;
@@ -100,19 +152,15 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-  }
+  if (!session) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
 
   try {
     const body = await request.json();
 
     if (body.action === "send" && body.id) {
       const [pkg] = await sql`SELECT * FROM packages WHERE id = ${Number(body.id)}`;
-      if (!pkg) {
-        return NextResponse.json({ error: "البكج غير موجود" }, { status: 404 });
-      }
-      const tg = await sendPackageToTelegram(pkg as any);
+      if (!pkg) return NextResponse.json({ error: "البكج غير موجود" }, { status: 404 });
+      const tg = await sendPackageToTelegram(pkg);
       return NextResponse.json({ ok: tg.sent, telegram: tg });
     }
 
@@ -129,14 +177,14 @@ export async function POST(request: Request) {
     }
 
     const [created] = await sql`
-      INSERT INTO packages (title, description, odds, price, image_url, image_urls)
-      VALUES (${title}, ${description}, ${odds}, ${price}, ${firstImage}, ${imageUrls})
+      INSERT INTO packages (title, description, odds, price, image_url, image_urls, status)
+      VALUES (${title}, ${description}, ${odds}, ${price}, ${firstImage}, ${imageUrls}, 'pending')
       RETURNING *
     `;
 
     let telegram = null;
     if (sendToChannel) {
-      telegram = await sendPackageToTelegram(created as any);
+      telegram = await sendPackageToTelegram(created);
     }
 
     return NextResponse.json({ ok: true, pkg: created, telegram });
@@ -145,17 +193,41 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+
+  try {
+    const body = await request.json();
+    const id = Number(body.id);
+    const status = normalizeStatus(body.status);
+    if (!id) {
+      return NextResponse.json({ error: "معرّف غير صالح" }, { status: 400 });
+    }
+
+    const [updated] = await sql`
+      UPDATE packages
+      SET status = ${status}
+      WHERE id = ${id}
+      RETURNING *
+    `;
+    if (!updated) {
+      return NextResponse.json({ error: "البكج غير موجود" }, { status: 404 });
+    }
+
+    const telegram = await editPackageInTelegram(updated);
+    return NextResponse.json({ ok: true, pkg: updated, telegram });
+  } catch {
+    return NextResponse.json({ error: "تعذّر تحديث الحالة" }, { status: 500 });
+  }
+}
+
 export async function DELETE(request: Request) {
   const session = await getAdminSession();
-  if (!session) {
-    return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-  }
+  if (!session) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
 
-  const { searchParams } = new URL(request.url);
-  const id = Number(searchParams.get("id"));
-  if (!id) {
-    return NextResponse.json({ error: "معرّف غير صالح" }, { status: 400 });
-  }
+  const id = Number(new URL(request.url).searchParams.get("id"));
+  if (!id) return NextResponse.json({ error: "معرّف غير صالح" }, { status: 400 });
 
   await sql`DELETE FROM packages WHERE id = ${id}`;
   return NextResponse.json({ ok: true });

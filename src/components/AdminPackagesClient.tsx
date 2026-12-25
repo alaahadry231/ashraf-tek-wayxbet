@@ -11,6 +11,9 @@ import {
   Package,
   ImagePlus,
   X,
+  Clock,
+  CheckCircle2,
+  XCircle,
 } from "lucide-react";
 
 type PackageRow = {
@@ -22,9 +25,16 @@ type PackageRow = {
   image_url: string | null;
   image_urls?: string[] | null;
   status: string;
+  telegram_message_id?: number | null;
   is_active: boolean;
   created_at: string;
 };
+
+function getNormalizedStatus(status?: string): "pending" | "won" | "lost" {
+  if (status === "won") return "won";
+  if (status === "lost") return "lost";
+  return "pending";
+}
 
 export default function AdminPackagesClient({
   initialPackages,
@@ -39,6 +49,7 @@ export default function AdminPackagesClient({
   const [description, setDescription] = useState("");
   const [sendToChannel, setSendToChannel] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
 
   function updateImageUrl(index: number, value: string) {
@@ -82,7 +93,13 @@ export default function AdminPackagesClient({
         return;
       }
 
-      setPackages((prev) => [data.pkg, ...prev]);
+      setPackages((prev) => [
+        {
+          ...data.pkg,
+          telegram_message_id: data.telegram?.messageId ?? null,
+        },
+        ...prev,
+      ]);
       setTitle("");
       setRate("");
       setCode("");
@@ -92,11 +109,11 @@ export default function AdminPackagesClient({
       if (sendToChannel && data.telegram) {
         setMessage(
           data.telegram.sent
-            ? "تم حفظ البكج وإرساله للقناة بنجاح!"
+            ? "تم حفظ البكج وإرساله للقناة بحالة (قيد الانتظار)!"
             : `تم حفظ البكج، لكن تعذّر الإرسال للقناة: ${data.telegram.reason}`
         );
       } else {
-        setMessage("تم حفظ البكج بنجاح!");
+        setMessage("تم حفظ البكج بنجاح بحالة (قيد الانتظار)!");
       }
     } finally {
       setLoading(false);
@@ -112,9 +129,43 @@ export default function AdminPackagesClient({
     });
     const data = await res.json();
     if (data.telegram?.sent) {
-      setMessage("تم إرسال البكج للقناة بنجاح!");
+      setPackages((prev) =>
+        prev.map((p) =>
+          p.id === id ? { ...p, telegram_message_id: data.telegram.messageId } : p
+        )
+      );
+      setMessage("تم إرسال البكج للقناة وربطه للتحديث التلقائي!");
     } else {
       setMessage(`تعذّر الإرسال: ${data.telegram?.reason || "تحقق من إعدادات البوت"}`);
+    }
+  }
+
+  async function handleStatusChange(id: number, status: "pending" | "won" | "lost") {
+    setUpdatingId(id);
+    setMessage("");
+    try {
+      const res = await fetch("/api/admin/packages", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage(`خطأ: ${data.error || "تعذّر تحديث الحالة"}`);
+        return;
+      }
+
+      setPackages((prev) => prev.map((p) => (p.id === id ? { ...p, status } : p)));
+
+      if (data.telegram?.edited) {
+        setMessage("تم تحديث حالة البكج بالموقع وبالقناة تلقائياً!");
+      } else {
+        setMessage(
+          `تم تحديث الحالة بالموقع. (تيليغرام: ${data.telegram?.reason || "لم يتعدّل"})`
+        );
+      }
+    } finally {
+      setUpdatingId(null);
     }
   }
 
@@ -171,12 +222,9 @@ export default function AdminPackagesClient({
           />
         </div>
 
-        {/* روابط صور البكج المتعددة */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-[#B3B3BC]">
-              صور البكج (من بوت <span dir="ltr">@AshraafTekPicBot</span>)
-            </label>
+            <label className="text-xs font-bold text-[#B3B3BC]">صور البكج</label>
             <button
               type="button"
               onClick={addImageField}
@@ -260,47 +308,96 @@ export default function AdminPackagesClient({
       ) : (
         <div className="space-y-3">
           {packages.map((pkg) => {
+            const st = getNormalizedStatus(pkg.status);
             const count =
               pkg.image_urls && pkg.image_urls.length > 0
                 ? pkg.image_urls.length
                 : pkg.image_url
                   ? 1
                   : 0;
+            const isBusy = updatingId === pkg.id;
+
             return (
               <div
                 key={pkg.id}
-                className="card-surface flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center"
+                className="card-surface flex flex-col gap-4 rounded-2xl p-4"
               >
-                <div className="flex items-center gap-4">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FF1E38]/10 text-[#FF3B52]">
-                    <Package className="h-6 w-6" />
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div className="flex items-center gap-4">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FF1E38]/10 text-[#FF3B52]">
+                      <Package className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-white">{pkg.title}</h3>
+                      <p className="text-xs text-[#B3B3BC]">
+                        {pkg.odds ? `الريت: ${pkg.odds} • ` : ""}
+                        {pkg.price ? `الكود: ${pkg.price} • ` : ""}
+                        {count > 0 ? `${count} صور` : "بدون صور"}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-extrabold text-white">{pkg.title}</h3>
-                    <p className="text-xs text-[#B3B3BC]">
-                      {pkg.odds ? `الريت: ${pkg.odds} • ` : ""}
-                      {pkg.price ? `الكود: ${pkg.price} • ` : ""}
-                      {count > 0 ? `${count} صور` : "بدون صور"}
-                    </p>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSendExisting(pkg.id)}
+                      className="flex items-center gap-1.5 rounded-lg border border-[#FF1E38]/40 bg-[#FF1E38]/15 px-3 py-2 text-xs font-bold text-[#FF3B52] transition hover:bg-[#FF1E38] hover:text-white"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>إرسال للقناة</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(pkg.id)}
+                      className="flex items-center gap-1.5 rounded-lg border border-[#262730] bg-[#0A0A0D] px-3 py-2 text-xs font-bold text-[#B3B3BC] transition hover:border-[#FF1E38]/60 hover:text-[#FF3B52]"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>حذف</span>
+                    </button>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                {/* أزرار تغيير الحالة */}
+                <div className="flex flex-wrap items-center gap-2 border-t border-[#262730] pt-3">
+                  <span className="ml-1 text-xs font-bold text-[#B3B3BC]">الحالة:</span>
                   <button
                     type="button"
-                    onClick={() => handleSendExisting(pkg.id)}
-                    className="flex items-center gap-1.5 rounded-lg border border-[#FF1E38]/40 bg-[#FF1E38]/15 px-3 py-2 text-xs font-bold text-[#FF3B52] transition hover:bg-[#FF1E38] hover:text-white"
+                    disabled={isBusy}
+                    onClick={() => handleStatusChange(pkg.id, "pending")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      st === "pending"
+                        ? "bg-amber-500/20 text-amber-400 border border-amber-500/50"
+                        : "bg-[#0A0A0D] text-[#B3B3BC] border border-[#262730] hover:text-white"
+                    }`}
                   >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>إرسال للقناة</span>
+                    <Clock className="h-3.5 w-3.5" />
+                    <span>قيد الانتظار</span>
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(pkg.id)}
-                    className="flex items-center gap-1.5 rounded-lg border border-[#262730] bg-[#0A0A0D] px-3 py-2 text-xs font-bold text-[#B3B3BC] transition hover:border-[#FF1E38]/60 hover:text-[#FF3B52]"
+                    disabled={isBusy}
+                    onClick={() => handleStatusChange(pkg.id, "won")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      st === "won"
+                        ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/50"
+                        : "bg-[#0A0A0D] text-[#B3B3BC] border border-[#262730] hover:text-white"
+                    }`}
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    <span>حذف</span>
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>رابح</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => handleStatusChange(pkg.id, "lost")}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      st === "lost"
+                        ? "bg-[#FF1E38]/20 text-[#FF3B52] border border-[#FF1E38]/50"
+                        : "bg-[#0A0A0D] text-[#B3B3BC] border border-[#262730] hover:text-white"
+                    }`}
+                  >
+                    <XCircle className="h-3.5 w-3.5" />
+                    <span>خاسر</span>
                   </button>
                 </div>
               </div>

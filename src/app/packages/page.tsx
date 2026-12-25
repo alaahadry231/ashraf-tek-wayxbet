@@ -18,7 +18,7 @@ export default async function PackagesPage({
 
   try {
     packages = await sql`
-      SELECT id, title, description, odds, price, image_url, image_urls
+      SELECT id, title, description, odds, price, image_url, image_urls, status
       FROM packages
       WHERE is_active = TRUE
       ORDER BY created_at DESC
@@ -61,7 +61,7 @@ export default async function PackagesPage({
           <Package className="mx-auto mb-3 h-12 w-12 text-[#FF3B52]/80" />
           <h2 className="text-lg font-extrabold text-white">ما في بكجات منشورة حالياً</h2>
           <p className="mt-1.5 text-sm text-[#B3B3BC]">
-            قريباً رح تنضاف أحدث البكجات من لوحة الإدارة أو عبر البوت.
+            قريباً رح تنضاف أحدث البكجات من لوحة الإدارة.
           </p>
         </div>
       ) : (
