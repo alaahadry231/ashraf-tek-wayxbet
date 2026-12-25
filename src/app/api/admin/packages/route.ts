@@ -138,6 +138,26 @@ async function editPackageInTelegram(pkg: any) {
   return { edited: true };
 }
 
+async function deletePackageFromTelegram(messageId?: number | string | null) {
+  const token = process.env.TELEGRAM_CHANNEL_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHANNEL_ID;
+  if (!token || !chatId || !messageId) {
+    return { deleted: false };
+  }
+
+  const res = await fetch(`https://api.telegram.org/bot${token}/deleteMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      message_id: Number(messageId),
+    }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  return { deleted: Boolean(res.ok && data?.ok) };
+}
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
@@ -229,6 +249,11 @@ export async function DELETE(request: Request) {
   const id = Number(new URL(request.url).searchParams.get("id"));
   if (!id) return NextResponse.json({ error: "معرّف غير صالح" }, { status: 400 });
 
+  const [existing] = await sql`
+    SELECT telegram_message_id FROM packages WHERE id = ${id}
+  `;
+  const telegram = await deletePackageFromTelegram(existing?.telegram_message_id);
+
   await sql`DELETE FROM packages WHERE id = ${id}`;
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, telegramDeleted: telegram.deleted });
 }
