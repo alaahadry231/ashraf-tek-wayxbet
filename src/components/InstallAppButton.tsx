@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Download, Share, X, PlusSquare, MoreVertical } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -13,8 +14,11 @@ export default function InstallAppButton({ className = "" }: { className?: strin
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
+
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
@@ -72,61 +76,65 @@ export default function InstallAppButton({ className = "" }: { className?: strin
         <span>تثبيت التطبيق</span>
       </button>
 
-      {showGuide && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => setShowGuide(false)}
-        >
+      {mounted &&
+        showGuide &&
+        createPortal(
           <div
-            className="relative w-full max-w-sm rounded-2xl border border-[#262730] bg-[#16171E] p-5 text-right text-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+            onClick={() => setShowGuide(false)}
           >
-            <button
-              type="button"
-              onClick={() => setShowGuide(false)}
-              className="absolute left-3 top-3 rounded-lg p-1.5 text-[#B3B3BC] transition hover:bg-[#262730] hover:text-white"
-              aria-label="إغلاق"
+            <div
+              className="relative w-full max-w-sm rounded-2xl border border-[#262730] bg-[#16171E] p-5 text-right text-white shadow-2xl"
+              dir="rtl"
+              onClick={(e) => e.stopPropagation()}
             >
-              <X className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                onClick={() => setShowGuide(false)}
+                className="absolute left-3 top-3 rounded-lg p-1.5 text-[#B3B3BC] transition hover:bg-[#262730] hover:text-white"
+                aria-label="إغلاق"
+              >
+                <X className="h-4 w-4" />
+              </button>
 
-            <h3 className="mb-3 text-base font-bold text-white">تثبيت تطبيق Ashraf Tek WayXbet</h3>
+              <h3 className="mb-3 text-base font-bold text-white">تثبيت تطبيق Ashraf Tek WayXbet</h3>
 
-            {isIOS ? (
-              <div className="space-y-3 text-sm text-[#B3B3BC]">
-                <p className="flex items-center gap-2">
-                  <Share className="h-4 w-4 shrink-0 text-[#FF1E38]" />
-                  <span>1. اضغط على زر المشاركة بالأسفل (Safari).</span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <PlusSquare className="h-4 w-4 shrink-0 text-[#FF1E38]" />
-                  <span>2. اختر «إضافة إلى الشاشة الرئيسية».</span>
-                </p>
-                <p className="text-xs text-[#71717A]">3. اضغط «إضافة» بالأعلى ورح يظهر التطبيق عندك.</p>
-              </div>
-            ) : (
-              <div className="space-y-3 text-sm text-[#B3B3BC]">
-                <p className="flex items-center gap-2">
-                  <MoreVertical className="h-4 w-4 shrink-0 text-[#FF1E38]" />
-                  <span>1. اضغط على قائمة المتصفح (الثلاث نقاط بالأعلى).</span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <Download className="h-4 w-4 shrink-0 text-[#FF1E38]" />
-                  <span>2. اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</span>
-                </p>
-              </div>
-            )}
+              {isIOS ? (
+                <div className="space-y-3 text-sm text-[#B3B3BC]">
+                  <p className="flex items-center gap-2">
+                    <Share className="h-4 w-4 shrink-0 text-[#FF1E38]" />
+                    <span>1. اضغط على زر المشاركة بالأسفل (Safari).</span>
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <PlusSquare className="h-4 w-4 shrink-0 text-[#FF1E38]" />
+                    <span>2. اختر «إضافة إلى الشاشة الرئيسية».</span>
+                  </p>
+                  <p className="text-xs text-[#71717A]">3. اضغط «إضافة» بالأعلى ورح يظهر التطبيق عندك.</p>
+                </div>
+              ) : (
+                <div className="space-y-3 text-sm text-[#B3B3BC]">
+                  <p className="flex items-center gap-2">
+                    <MoreVertical className="h-4 w-4 shrink-0 text-[#FF1E38]" />
+                    <span>1. اضغط على قائمة المتصفح (الثلاث نقاط بالأعلى).</span>
+                  </p>
+                  <p className="flex items-center gap-2">
+                    <Download className="h-4 w-4 shrink-0 text-[#FF1E38]" />
+                    <span>2. اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</span>
+                  </p>
+                </div>
+              )}
 
-            <button
-              type="button"
-              onClick={() => setShowGuide(false)}
-              className="mt-5 w-full rounded-xl bg-[#262730] py-2 text-sm font-bold text-white transition hover:bg-[#323440]"
-            >
-              فهمت
-            </button>
-          </div>
-        </div>
-      )}
+              <button
+                type="button"
+                onClick={() => setShowGuide(false)}
+                className="mt-5 w-full rounded-xl bg-[#262730] py-2 text-sm font-bold text-white transition hover:bg-[#323440]"
+              >
+                فهمت
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
