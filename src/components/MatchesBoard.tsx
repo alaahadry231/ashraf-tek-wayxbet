@@ -37,7 +37,7 @@ export default function MatchesBoard({
       : matches.filter((m) => m.league === selectedLeague);
 
   return (
-    <div>
+    <div className="w-full overflow-x-hidden">
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <Link
           href="/matches"
@@ -92,7 +92,7 @@ export default function MatchesBoard({
       )}
 
       {filtered.length === 0 ? (
-        <div className="card-surface rounded-2xl p-12 text-center">
+        <div className="card-surface rounded-2xl p-10 text-center sm:p-12">
           <Trophy className="mx-auto mb-3 h-10 w-10 text-[#FF3B52]/70" />
           <p className="text-base font-extrabold text-white">
             لا توجد مباريات في البطولات الكبرى {activeDay === "today" ? "اليوم" : "غداً"}
@@ -106,12 +106,14 @@ export default function MatchesBoard({
           {filtered.map((m) => (
             <div
               key={m.id}
-              className="card-surface rounded-2xl p-4 transition hover:border-[#FF1E38]/50"
+              className="card-surface overflow-hidden rounded-2xl p-3.5 transition hover:border-[#FF1E38]/50 sm:p-4"
             >
-              <div className="mb-3 flex items-center justify-between text-[11px]">
-                <span className="font-bold text-[#B3B3BC]">{m.league}</span>
+              <div className="mb-3 flex items-center justify-between gap-2 text-[11px]">
+                <span className="min-w-0 truncate font-bold text-[#B3B3BC]">
+                  {m.league}
+                </span>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 font-bold ${
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 font-bold ${
                     m.status === "live"
                       ? "bg-[#FF1E38] text-white animate-pulse"
                       : m.status === "finished"
@@ -123,9 +125,9 @@ export default function MatchesBoard({
                 </span>
               </div>
 
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                <div className="flex items-center justify-end gap-2.5 text-left">
-                  <span className="truncate text-sm font-extrabold text-white sm:text-base">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-3">
+                <div className="flex min-w-0 flex-col-reverse items-center justify-center gap-1.5 text-center sm:flex-row sm:justify-end sm:gap-2.5 sm:text-left">
+                  <span className="line-clamp-2 w-full break-words text-xs font-extrabold leading-tight text-white sm:w-auto sm:truncate sm:text-base">
                     {m.homeName}
                   </span>
                   {m.homeLogo && (
@@ -137,20 +139,20 @@ export default function MatchesBoard({
                   )}
                 </div>
 
-                <div className="min-w-[82px] rounded-xl border border-[#262730] bg-[#0A0A0D] px-3 py-1.5 text-center">
+                <div className="min-w-[74px] shrink-0 rounded-xl border border-[#262730] bg-[#0A0A0D] px-2.5 py-1.5 text-center sm:min-w-[82px] sm:px-3">
                   {m.homeScore !== null && m.awayScore !== null ? (
-                    <span className="text-base font-black text-white" dir="ltr">
+                    <span className="text-sm font-black text-white sm:text-base">
                       {m.homeScore} - {m.awayScore}
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#FF3B52]">
-                      <Clock className="h-3 w-3" />
+                    <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-bold text-[#FF3B52] sm:text-xs">
+                      <Clock className="h-3 w-3 shrink-0" />
                       {formatTime(m.kickoff)}
                     </span>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2.5 text-right">
+                <div className="flex min-w-0 flex-col items-center justify-center gap-1.5 text-center sm:flex-row sm:justify-start sm:gap-2.5 sm:text-right">
                   {m.awayLogo && (
                     <img
                       src={m.awayLogo}
@@ -158,13 +160,12 @@ export default function MatchesBoard({
                       className="h-8 w-8 shrink-0 object-contain"
                     />
                   )}
-                  <span className="truncate text-sm font-extrabold text-white sm:text-base">
+                  <span className="line-clamp-2 w-full break-words text-xs font-extrabold leading-tight text-white sm:w-auto sm:truncate sm:text-base">
                     {m.awayName}
                   </span>
                 </div>
               </div>
 
-              {/* زر تحليل المباراة */}
               <div className="mt-4 flex justify-center border-t border-[#262730] pt-3">
                 <button
                   type="button"

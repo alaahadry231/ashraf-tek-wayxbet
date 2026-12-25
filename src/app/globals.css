@@ -77,3 +77,9 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #ff1e38;
 }
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
