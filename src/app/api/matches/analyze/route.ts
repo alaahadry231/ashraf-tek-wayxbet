@@ -76,12 +76,14 @@ type TeamStandings = {
 };
 
 async function fetchStandingsMap(leagueCode: string) {
-
   const map = new Map<string, TeamStandings>();
   try {
     const res = await fetch(
       `https://site.api.espn.com/apis/v2/sports/soccer/${leagueCode}/standings`,
-      { next: { revalidate: 1800 } }
+      {
+        next: { revalidate: 1800 },
+        signal: AbortSignal.timeout(4000),
+      }
     );
     if (!res.ok) return map;
     const data = await res.json();
@@ -124,7 +126,6 @@ function computeModel(
   const leagueAvgHome = 1.48;
   const leagueAvgAway = 1.18;
 
-  // حساب الأهداف المتوقعة باستخدام القوة الهجومية والدفاعية الفعلية من جدول الترتيب
   let homeXG = leagueAvgHome;
   let awayXG = leagueAvgAway;
 
@@ -137,7 +138,6 @@ function computeModel(
     homeXG = leagueAvgHome * hAttack * aDefense;
     awayXG = leagueAvgAway * aAttack * hDefense;
 
-    // تعديل خفيف بالفورمة الأخيرة (وزن 25%)
     const formDiff = formScore(homeForm) - formScore(awayForm);
     homeXG += formDiff * 0.35;
     awayXG -= formDiff * 0.30;
@@ -149,7 +149,6 @@ function computeModel(
     awayXG = leagueAvgAway - diff * 1.05;
   }
 
-  // دمج احتمالات السوق إن وجدت
   if (hasOddsHomeProb && hasOddsAwayProb) {
     const oddsDiff = hasOddsHomeProb - hasOddsAwayProb;
     homeXG += oddsDiff * 0.4;
@@ -264,6 +263,7 @@ async function callGemini(model: string, apiKey: string, prompt: string) {
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
         generationConfig: {
@@ -317,7 +317,7 @@ ${base.awayName}: الترتيب ${awayStand?.rank ?? "غير متوفر"} | ا�
 }
 `.trim();
 
-  const models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+  const models = ["gemini-3.5-flash-lite"];
   for (const model of models) {
     try {
       const parsed = await callGemini(model, apiKey, prompt);
@@ -386,7 +386,10 @@ export async function POST(request: Request) {
     const [summaryRes, standingsMap] = await Promise.all([
       fetch(
         `https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueCode}/summary?event=${matchId}`,
-        { next: { revalidate: 300 } }
+        {
+          next: { revalidate: 300 },
+          signal: AbortSignal.timeout(4000),
+        }
       ).catch(() => null),
       fetchStandingsMap(leagueCode),
     ]);
