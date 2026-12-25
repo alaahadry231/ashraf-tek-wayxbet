@@ -18,6 +18,9 @@ type AnalysisResult = {
   homeXG: number;
   awayXG: number;
   insights: string[];
+  tacticalSummary?: string;
+  riskLevel?: "منخفضة" | "متوسطة" | "مرتفعة";
+  usedAI: boolean;
   dataSource: "live" | "baseline";
 };
 
@@ -37,7 +40,7 @@ function formScore(form: string[]): number {
     if (r === "W") pts += 3;
     else if (r === "D") pts += 1;
   }
-  return pts / (form.length * 3); // 0..1
+  return pts / (form.length * 3);
 }
 
 function parseRecordStats(recordSummary: unknown): { w: number; d: number; l: number; pct: number } | null {
@@ -72,8 +75,8 @@ function computeModel(
   hasOddsHomeProb: number | null,
   hasOddsAwayProb: number | null
 ): AnalysisResult {
-  const baseHome = 1.48; // متوسط الأهداف المتوقع لصاحب الأرض أوروبياً
-  const baseAway = 1.18; // متوسط الأهداف المتوقع للضيف أوروبياً
+  const baseHome = 1.48;
+  const baseAway = 1.18;
 
   const hStrength =
     homeRecPct !== null
@@ -92,14 +95,12 @@ function computeModel(
   let homeXG = Math.max(0.45, Math.min(3.1, baseHome + diff * 1.15));
   let awayXG = Math.max(0.4, Math.min(2.8, baseAway - diff * 1.05));
 
-  // دمج بسيط لاحتمالات السوق إن توفرت
   if (hasOddsHomeProb && hasOddsAwayProb) {
     const oddsDiff = hasOddsHomeProb - hasOddsAwayProb;
     homeXG = Math.max(0.45, Math.min(3.2, homeXG + oddsDiff * 0.45));
     awayXG = Math.max(0.4, Math.min(2.9, awayXG - oddsDiff * 0.45));
   }
 
-  // مصفوفة بواسون لحساب النسب بدقة من 0 إلى 5 أهداف لكل فريق
   let homeWin = 0;
   let draw = 0;
   let awayWin = 0;
@@ -130,9 +131,9 @@ function computeModel(
   }
 
   const totalP = homeWin + draw + awayWin || 1;
-  let homeWinPct = Math.round((homeWin / totalP) * 100);
-  let drawPct = Math.round((draw / totalP) * 100);
-  let awayWinPct = Math.max(0, 100 - homeWinPct - drawPct);
+  const homeWinPct = Math.round((homeWin / totalP) * 100);
+  const drawPct = Math.round((draw / totalP) * 100);
+  const awayWinPct = Math.max(0, 100 - homeWinPct - drawPct);
 
   const over25Pct = Math.round(Math.min(92, Math.max(12, over25 * 100)));
   const bttsPct = Math.round(Math.min(90, Math.max(15, btts * 100)));
@@ -182,9 +183,6 @@ function computeModel(
       ? `احتمال تسجيل الفريقين (BTTS) مرتفع نسبياً (${bttsPct}%).`
       : `أحد الفريقين قد يخرج بشباك نظيفة (احتمال تسجيل الفريقين ${bttsPct}%).`
   );
-  if (dataSource === "baseline") {
-    insights.push("تم بناء التقدير على متوسطات البطولة وأفضلية الأرض لأن السجل التفصيلي غير متوفر حالياً.");
-  }
 
   return {
     homeName,
@@ -203,8 +201,96 @@ function computeModel(
     homeXG: Number(homeXG.toFixed(2)),
     awayXG: Number(awayXG.toFixed(2)),
     insights,
+    usedAI: false,
     dataSource,
   };
+}
+
+async function enhanceWithGemini(
+  base: AnalysisResult,
+  homeRecordText: string | null,
+  awayRecordText: string | null
+): Promise<AnalysisResult> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return base;
+
+  const prompt = `
+أنت محلل كرة قدم إحصائي وتكتيكي محترف.
+حلّل المباراة التالية اعتماداً على البيانات المتاحة فقط بدون اختلاق إصابات أو أخبار غير مذكورة، وأرجع النتيجة بصيغة JSON فقط بدون أي نص خارج JSON:
+
+المباراة: ${base.homeName} (صاحب الأرض) ضد ${base.awayName} (الضيف)
+البطولة: ${base.league}
+سجل ${base.homeName}: ${homeRecordText || "غير متوفر"} | آخر 5 نتائج: ${base.homeForm.join("-") || "غير متوفر"}
+سجل ${base.awayName}: ${awayRecordText || "غير متوفر"} | آخر 5 نتائج: ${base.awayForm.join("-") || "غير متوفر"}
+النموذج الإحصائي (Poisson):
+- xG: ${base.homeName} ${base.homeXG} - ${base.awayName} ${base.awayXG}
+- فوز صاحب الأرض: ${base.homeWinPct}% | تعادل: ${base.drawPct}% | فوز الضيف: ${base.awayWinPct}%
+- أكثر من 2.5 هدف: ${base.over25Pct}% | تسجيل الفريقين (BTTS): ${base.bttsPct}%
+- النتيجة الإحصائية الأقرب: ${base.expectedScore}
+
+أرجع JSON بهذا الشكل الحرفي:
+{
+  "tacticalSummary": "ملخص تكتيكي احترافي من 2 إلى 3 جمل بالعربية الفصحى السلسة يشرح سيناريو المباراة المتوقع.",
+  "expectedScore": "مثال: 2 - 1",
+  "recommendation": "توصية إحصائية واضحة ومختصرة بالعربية (مثل: فوز ريال مدريد أو أكثر من 2.5 هدف)",
+  "confidence": "عالية أو متوسطة أو منخفضة",
+  "riskLevel": "منخفضة أو متوسطة أو مرتفعة",
+  "insights": ["نقطة تحليلية 1", "نقطة تحليلية 2", "نقطة تحليلية 3", "نقطة تحليلية 4"]
+}
+`.trim();
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.4,
+          },
+        }),
+      }
+    );
+
+    if (!res.ok) return base;
+    const data = await res.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawText) return base;
+
+    const parsed = JSON.parse(rawText);
+    const validConf = ["عالية", "متوسطة", "منخفضة"].includes(parsed.confidence)
+      ? parsed.confidence
+      : base.confidence;
+    const validRisk = ["منخفضة", "متوسطة", "مرتفعة"].includes(parsed.riskLevel)
+      ? parsed.riskLevel
+      : undefined;
+
+    return {
+      ...base,
+      expectedScore:
+        typeof parsed.expectedScore === "string" && parsed.expectedScore.includes("-")
+          ? parsed.expectedScore.trim()
+          : base.expectedScore,
+      recommendation:
+        typeof parsed.recommendation === "string" && parsed.recommendation.trim()
+          ? parsed.recommendation.trim()
+          : base.recommendation,
+      confidence: validConf,
+      riskLevel: validRisk,
+      tacticalSummary:
+        typeof parsed.tacticalSummary === "string" ? parsed.tacticalSummary.trim() : undefined,
+      insights:
+        Array.isArray(parsed.insights) && parsed.insights.length > 0
+          ? parsed.insights.map((s: any) => String(s)).slice(0, 5)
+          : base.insights,
+      usedAI: true,
+    };
+  } catch {
+    return base;
+  }
 }
 
 export async function POST(request: Request) {
@@ -220,7 +306,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "بيانات المباراة ناقصة" }, { status: 400 });
     }
 
-    // تسجيل نقرة التحليل بالإحصائيات
     sql`
       INSERT INTO analysis_clicks (match_title, source)
       VALUES (${`${homeName} vs ${awayName}`}, 'web')
@@ -230,6 +315,8 @@ export async function POST(request: Request) {
     let awayForm: string[] = [];
     let homeRecPct: number | null = null;
     let awayRecPct: number | null = null;
+    let homeRecordText: string | null = null;
+    let awayRecordText: string | null = null;
     let dataSource: "live" | "baseline" = "baseline";
     let oddsHomeProb: number | null = null;
     let oddsAwayProb: number | null = null;
@@ -250,8 +337,11 @@ export async function POST(request: Request) {
           homeForm = parseForm(home?.form);
           awayForm = parseForm(away?.form);
 
-          const hRec = parseRecordStats(home?.record?.[0]?.displayValue);
-          const aRec = parseRecordStats(away?.record?.[0]?.displayValue);
+          homeRecordText = home?.record?.[0]?.displayValue ?? null;
+          awayRecordText = away?.record?.[0]?.displayValue ?? null;
+
+          const hRec = parseRecordStats(homeRecordText);
+          const aRec = parseRecordStats(awayRecordText);
           if (hRec) homeRecPct = hRec.pct;
           if (aRec) awayRecPct = aRec.pct;
 
@@ -260,22 +350,20 @@ export async function POST(request: Request) {
           }
         }
 
-        // استخراج احتمالات الفوز من بيانات ملخص المباراة إن وجدت
         const pickcenter = data?.pickcenter?.[0];
         const homeOdds = Number(pickcenter?.homeTeamOdds?.moneyLine);
         const awayOdds = Number(pickcenter?.awayTeamOdds?.moneyLine);
         if (!Number.isNaN(homeOdds) && !Number.isNaN(awayOdds) && homeOdds !== 0 && awayOdds !== 0) {
-          const toProb = (ml: number) => (ml > 0 ? 100 / (ml + 100) : Math.abs(ml) / (Math.abs(ml) + 100));
+          const toProb = (ml: number) =>
+            ml > 0 ? 100 / (ml + 100) : Math.abs(ml) / (Math.abs(ml) + 100);
           oddsHomeProb = toProb(homeOdds);
           oddsAwayProb = toProb(awayOdds);
           dataSource = "live";
         }
       }
-    } catch {
-      // في حال تعذر جلب التفاصيل نكمل بالمتوسط الإحصائي
-    }
+    } catch {}
 
-    const analysis = computeModel(
+    const baseAnalysis = computeModel(
       homeName,
       awayName,
       league,
@@ -288,6 +376,7 @@ export async function POST(request: Request) {
       oddsAwayProb
     );
 
+    const analysis = await enhanceWithGemini(baseAnalysis, homeRecordText, awayRecordText);
     return NextResponse.json({ ok: true, analysis });
   } catch {
     return NextResponse.json({ error: "تعذّر تحليل المباراة حالياً" }, { status: 500 });

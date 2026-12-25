@@ -10,6 +10,7 @@ import {
   Copy,
   Check,
   ShieldAlert,
+  Brain,
 } from "lucide-react";
 import type { MatchItem } from "@/lib/matches";
 
@@ -25,11 +26,14 @@ type Analysis = {
   bttsPct: number;
   recommendation: string;
   confidence: "عالية" | "متوسطة" | "منخفضة";
+  riskLevel?: "منخفضة" | "متوسطة" | "مرتفعة";
+  tacticalSummary?: string;
   homeForm: string[];
   awayForm: string[];
   homeXG: number;
   awayXG: number;
   insights: string[];
+  usedAI?: boolean;
   dataSource: "live" | "baseline";
 };
 
@@ -102,6 +106,7 @@ export default function MatchAnalysisModal({
       `📈 النسب: فوز ${analysis.homeName} ${analysis.homeWinPct}% | تعادل ${analysis.drawPct}% | فوز ${analysis.awayName} ${analysis.awayWinPct}%`,
       `⚽ أكثر من 2.5 هدف: ${analysis.over25Pct}% | تسجيل الفريقين: ${analysis.bttsPct}%`,
       `💡 التوصية الإحصائية: ${analysis.recommendation} (ثقة ${analysis.confidence})`,
+      ...(analysis.tacticalSummary ? [`\n📝 ${analysis.tacticalSummary}`] : []),
     ].join("\n");
     try {
       await navigator.clipboard.writeText(text);
@@ -125,9 +130,17 @@ export default function MatchAnalysisModal({
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-black text-white sm:text-lg">
-                تحليل المباراة الاحترافي
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-black text-white sm:text-lg">
+                  تحليل المباراة
+                </h2>
+                {analysis?.usedAI && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[#FF1E38]/40 bg-[#FF1E38]/15 px-2 py-0.5 text-[10px] font-bold text-[#FF3B52]">
+                    <Brain className="h-3 w-3" />
+                    <span>مدعوم بالذكاء الاصطناعي</span>
+                  </span>
+                )}
+              </div>
               <p className="text-xs text-[#B3B3BC]">{match.league}</p>
             </div>
           </div>
@@ -143,7 +156,7 @@ export default function MatchAnalysisModal({
         {loading ? (
           <div className="flex flex-col items-center justify-center py-14 text-center">
             <Loader2 className="mb-3 h-10 w-10 animate-spin text-[#FF1E38]" />
-            <p className="text-sm font-bold text-white">جاري تحليل الأرقام والاحتمالات...</p>
+            <p className="text-sm font-bold text-white">جاري تحليل الأرقام بالذكاء الاصطناعي...</p>
             <p className="mt-1 text-xs text-[#B3B3BC]">
               {match.homeName} × {match.awayName}
             </p>
@@ -154,7 +167,6 @@ export default function MatchAnalysisModal({
           </div>
         ) : analysis ? (
           <div className="space-y-5">
-            {/* النتيجة المتوقعة */}
             <div className="neon-border rounded-2xl bg-[#0A0A0D] p-5">
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 text-center">
                 <div className="flex flex-col items-center gap-2">
@@ -185,7 +197,18 @@ export default function MatchAnalysisModal({
               </div>
             </div>
 
-            {/* نسب الفوز / التعادل / الخسارة */}
+            {analysis.tacticalSummary && (
+              <div className="rounded-2xl border border-[#262730] bg-[#0A0A0D] p-4">
+                <p className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold text-[#FF3B52]">
+                  <Brain className="h-3.5 w-3.5" />
+                  <span>الملخص التكتيكي</span>
+                </p>
+                <p className="text-sm leading-relaxed text-[#E4E4E7]">
+                  {analysis.tacticalSummary}
+                </p>
+              </div>
+            )}
+
             <div className="rounded-2xl border border-[#262730] bg-[#0A0A0D] p-4 space-y-3">
               <div className="flex items-center justify-between text-xs font-bold">
                 <span className="text-white">فوز {match.homeName}: {analysis.homeWinPct}%</span>
@@ -193,22 +216,12 @@ export default function MatchAnalysisModal({
                 <span className="text-white">فوز {match.awayName}: {analysis.awayWinPct}%</span>
               </div>
               <div className="flex h-3 w-full overflow-hidden rounded-full bg-[#16171E]">
-                <div
-                  className="bg-[#FF1E38] transition-all duration-500"
-                  style={{ width: `${analysis.homeWinPct}%` }}
-                />
-                <div
-                  className="bg-[#52525B] transition-all duration-500"
-                  style={{ width: `${analysis.drawPct}%` }}
-                />
-                <div
-                  className="bg-emerald-500 transition-all duration-500"
-                  style={{ width: `${analysis.awayWinPct}%` }}
-                />
+                <div className="bg-[#FF1E38]" style={{ width: `${analysis.homeWinPct}%` }} />
+                <div className="bg-[#52525B]" style={{ width: `${analysis.drawPct}%` }} />
+                <div className="bg-emerald-500" style={{ width: `${analysis.awayWinPct}%` }} />
               </div>
             </div>
 
-            {/* مؤشرات الأهداف */}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl border border-[#262730] bg-[#0A0A0D] p-4">
                 <div className="flex items-center justify-between text-xs font-bold text-[#B3B3BC]">
@@ -216,10 +229,7 @@ export default function MatchAnalysisModal({
                   <span className="text-sm font-black text-white">{analysis.over25Pct}%</span>
                 </div>
                 <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#16171E]">
-                  <div
-                    className="h-full bg-[#FF1E38]"
-                    style={{ width: `${analysis.over25Pct}%` }}
-                  />
+                  <div className="h-full bg-[#FF1E38]" style={{ width: `${analysis.over25Pct}%` }} />
                 </div>
               </div>
               <div className="rounded-2xl border border-[#262730] bg-[#0A0A0D] p-4">
@@ -228,15 +238,11 @@ export default function MatchAnalysisModal({
                   <span className="text-sm font-black text-white">{analysis.bttsPct}%</span>
                 </div>
                 <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#16171E]">
-                  <div
-                    className="h-full bg-emerald-500"
-                    style={{ width: `${analysis.bttsPct}%` }}
-                  />
+                  <div className="h-full bg-emerald-500" style={{ width: `${analysis.bttsPct}%` }} />
                 </div>
               </div>
             </div>
 
-            {/* التوصية الإحصائية */}
             <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#FF1E38]/40 bg-[#FF1E38]/10 p-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-3">
                 <Target className="h-6 w-6 shrink-0 text-[#FF3B52]" />
@@ -245,16 +251,22 @@ export default function MatchAnalysisModal({
                   <p className="text-base font-black text-white">{analysis.recommendation}</p>
                 </div>
               </div>
-              <span className="self-start rounded-full border border-[#FF1E38]/40 bg-[#0A0A0D] px-3 py-1 text-xs font-bold text-white sm:self-center">
-                الثقة: {analysis.confidence}
-              </span>
+              <div className="flex flex-wrap gap-2">
+                <span className="rounded-full border border-[#FF1E38]/40 bg-[#0A0A0D] px-3 py-1 text-xs font-bold text-white">
+                  الثقة: {analysis.confidence}
+                </span>
+                {analysis.riskLevel && (
+                  <span className="rounded-full border border-[#262730] bg-[#0A0A0D] px-3 py-1 text-xs font-bold text-[#B3B3BC]">
+                    المخاطرة: {analysis.riskLevel}
+                  </span>
+                )}
+              </div>
             </div>
 
-            {/* قراءة فنية */}
             <div className="rounded-2xl border border-[#262730] bg-[#0A0A0D] p-4">
               <h3 className="mb-2.5 flex items-center gap-2 text-sm font-extrabold text-white">
                 <TrendingUp className="h-4 w-4 text-[#FF3B52]" />
-                <span>قراءة إحصائية للمباراة</span>
+                <span>نقاط القراءة الفنية</span>
               </h3>
               <ul className="space-y-1.5 text-xs leading-relaxed text-[#B3B3BC]">
                 {analysis.insights.map((line, i) => (
