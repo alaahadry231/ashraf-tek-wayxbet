@@ -7,22 +7,19 @@ function normalizeUrls(input: unknown, fallback?: string | null): string[] {
     ? input.map((u) => String(u ?? "").trim()).filter(Boolean)
     : [];
   if (arr.length > 0) return arr;
-  if (fallback && fallback.trim()) return [fallback.trim()];
+  if (fallback && String(fallback).trim()) return [String(fallback).trim()];
   return [];
 }
 
-async function sendPackageToTelegram(
-  pkg: {
-    id: number;
-    title: string;
-    description?: string | null;
-    odds?: string | null;
-    price?: string | null;
-    image_url?: string | null;
-    image_urls?: string[] | null;
-  },
-  requestUrl: string
-) {
+async function sendPackageToTelegram(pkg: {
+  id: number;
+  title: string;
+  description?: string | null;
+  odds?: string | null;
+  price?: string | null;
+  image_url?: string | null;
+  image_urls?: string[] | null;
+}) {
   const token = process.env.TELEGRAM_CHANNEL_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_CHANNEL_ID;
   if (!token || !chatId) {
@@ -37,10 +34,14 @@ async function sendPackageToTelegram(
   const text = lines.join("\n");
 
   const images = normalizeUrls(pkg.image_urls, pkg.image_url);
-  const siteBase = (
-    process.env.NEXT_PUBLIC_SITE_URL || new URL(requestUrl).origin
-  ).replace(/\/$/, "");
-  const isHttps = siteBase.startsWith("https://");
+  const rawSite = (
+    process.env.NEXT_PUBLIC_SITE_URL || "https://ashraf-tek-wayxbet.vercel.app"
+  )
+    .trim()
+    .replace(/\/$/, "");
+  const siteBase = rawSite.startsWith("https://")
+    ? rawSite
+    : "https://ashraf-tek-wayxbet.vercel.app";
 
   const payload: Record<string, unknown> = {
     chat_id: chatId,
@@ -49,8 +50,8 @@ async function sendPackageToTelegram(
     disable_web_page_preview: true,
   };
 
-  // إذا في صور للبكج، نضيف زر أحمر بيحوّل المستخدم لصور البكج عالموقع
-  if (images.length > 0 && isHttps) {
+  const buttonAdded = images.length > 0;
+  if (buttonAdded) {
     payload.reply_markup = {
       inline_keyboard: [
         [
@@ -75,13 +76,12 @@ async function sendPackageToTelegram(
     return { sent: false, reason: err.description || "فشل الإرسال لتيليغرام" };
   }
 
-  if (images.length > 0 && !isHttps) {
-    return {
-      sent: true,
-      note: "تم الإرسال بدون زر الصور لأن رابط الموقع محلي (localhost) — بيظهر الزر تلقائياً بعد الرفع على Vercel.",
-    };
-  }
-  return { sent: true };
+  return {
+    sent: true,
+    imagesCount: images.length,
+    buttonAdded,
+    url: `${siteBase}/packages?show=${pkg.id}`,
+  };
 }
 
 export async function GET() {
@@ -112,14 +112,14 @@ export async function POST(request: Request) {
       if (!pkg) {
         return NextResponse.json({ error: "البكج غير موجود" }, { status: 404 });
       }
-      const tg = await sendPackageToTelegram(pkg as any, request.url);
+      const tg = await sendPackageToTelegram(pkg as any);
       return NextResponse.json({ ok: tg.sent, telegram: tg });
     }
 
     const title = String(body.title ?? "").trim();
     const description = String(body.description ?? "").trim() || null;
-    const odds = String(body.odds ?? "").trim() || null; // الريت
-    const price = String(body.price ?? "").trim() || null; // الكود
+    const odds = String(body.odds ?? "").trim() || null;
+    const price = String(body.price ?? "").trim() || null;
     const imageUrls = normalizeUrls(body.image_urls, body.image_url);
     const firstImage = imageUrls[0] ?? null;
     const sendToChannel = Boolean(body.sendToChannel);
@@ -136,7 +136,7 @@ export async function POST(request: Request) {
 
     let telegram = null;
     if (sendToChannel) {
-      telegram = await sendPackageToTelegram(created as any, request.url);
+      telegram = await sendPackageToTelegram(created as any);
     }
 
     return NextResponse.json({ ok: true, pkg: created, telegram });
