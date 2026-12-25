@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Menu, X, Send, ShieldCheck } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import NotificationsBell from "@/components/NotificationsBell";
+import InstallAppButton from "@/components/InstallAppButton";
 
 const NAV_LINKS = [
   { href: "/", label: "الرئيسية" },
@@ -69,6 +70,7 @@ export default function Navbar() {
 
         <div className="hidden items-center gap-2.5 md:flex">
           <NotificationsBell />
+          <InstallAppButton className="h-10 rounded-lg border border-[#FF1E38]/50 bg-[#FF1E38]/15 px-3 text-xs text-[#FF3B52] shadow-none hover:bg-[#FF1E38]/25 hover:text-white" />
           <Link
             href="/admin"
             title="لوحة الإدارة"
@@ -123,23 +125,26 @@ export default function Navbar() {
                 </Link>
               );
             })}
-            <div className="mt-2 flex gap-2 border-t border-[#262730] pt-3">
-              <a
-                href={BRAND.telegram.channelUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#FF1E38] px-4 py-2.5 text-sm font-bold text-white"
-              >
-                <Send className="h-4 w-4" />
-                <span>انضم للقناة</span>
-              </a>
-              <Link
-                href="/admin"
-                onClick={() => setOpen(false)}
-                className="flex items-center justify-center rounded-lg border border-[#262730] bg-[#16171E] px-4 py-2.5 text-sm font-semibold text-[#B3B3BC]"
-              >
-                <ShieldCheck className="h-4 w-4" />
-              </Link>
+            <div className="mt-2 flex flex-col gap-2 border-t border-[#262730] pt-3">
+              <InstallAppButton className="w-full rounded-lg py-2.5 text-sm" />
+              <div className="flex gap-2">
+                <a
+                  href={BRAND.telegram.channelUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-[#FF1E38] px-4 py-2.5 text-sm font-bold text-white"
+                >
+                  <Send className="h-4 w-4" />
+                  <span>انضم للقناة</span>
+                </a>
+                <Link
+                  href="/admin"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-center rounded-lg border border-[#262730] bg-[#16171E] px-4 py-2.5 text-sm font-semibold text-[#B3B3BC]"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                </Link>
+              </div>
             </div>
           </nav>
         </div>
