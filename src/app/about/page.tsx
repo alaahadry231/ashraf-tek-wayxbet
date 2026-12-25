@@ -1,8 +1,6 @@
 import {
   Send,
   Users,
-  Bot,
-  Image as ImageIcon,
   UserCircle2,
   Shield,
   Zap,
@@ -32,7 +30,7 @@ export default function AboutPage() {
           {BRAND.accentSuffix}
         </p>
         <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-[#B3B3BC] sm:text-base">
-          منصة <strong className="text-white">{BRAND.name}</strong> هي وجهتك المتكاملة لمتابعة المباريات اليومية، البكجات المنتقاة بعناية، ومعرض نتائج بكجاتنا، بالإضافة لبوتات تيليغرام مخصصة لخدمة المتابعين بسرعة وموثوقية.
+          منصة <strong className="text-white">{BRAND.name}</strong> هي وجهتك المتكاملة لمتابعة المباريات اليومية، البكجات المنتقاة بعناية، ومعرض نتائج بكجاتنا، بالإضافة لخدمة المتابعين بسرعة وموثوقية على تيليغرام.
         </p>
       </div>
 
@@ -68,7 +66,7 @@ export default function AboutPage() {
 
       <div className="mt-10 card-surface rounded-2xl p-6 sm:p-8">
         <h2 className="mb-5 text-xl font-extrabold text-white">روابطنا الرسمية</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-3">
           <a
             href={BRAND.telegram.channelUrl}
             target="_blank"
@@ -94,38 +92,14 @@ export default function AboutPage() {
             </div>
           </a>
           <a
-            href={BRAND.telegram.mainBotUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl border border-[#262730] bg-[#0A0A0D] p-4 transition hover:border-[#FF1E38]/50"
-          >
-            <Bot className="h-5 w-5 text-[#FF1E38]" />
-            <div>
-              <p className="text-sm font-bold text-white">البوت الأساسي للبكجات</p>
-              <p className="text-xs text-[#B3B3BC]" dir="ltr">{BRAND.telegram.mainBotHandle}</p>
-            </div>
-          </a>
-          <a
-            href={BRAND.telegram.picBotUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl border border-[#262730] bg-[#0A0A0D] p-4 transition hover:border-[#FF1E38]/50"
-          >
-            <ImageIcon className="h-5 w-5 text-[#FF1E38]" />
-            <div>
-              <p className="text-sm font-bold text-white">بوت تحويل الصور لرابط</p>
-              <p className="text-xs text-[#B3B3BC]" dir="ltr">{BRAND.telegram.picBotHandle}</p>
-            </div>
-          </a>
-          <a
             href={BRAND.telegram.personalUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 rounded-xl border border-[#262730] bg-[#0A0A0D] p-4 transition hover:border-[#FF1E38]/50 sm:col-span-2"
+            className="flex items-center gap-3 rounded-xl border border-[#262730] bg-[#0A0A0D] p-4 transition hover:border-[#FF1E38]/50"
           >
             <UserCircle2 className="h-5 w-5 text-[#FF1E38]" />
             <div>
-              <p className="text-sm font-bold text-white">الحساب الشخصي للتواصل المباشر</p>
+              <p className="text-sm font-bold text-white">الحساب الشخصي</p>
               <p className="text-xs text-[#B3B3BC]" dir="ltr">{BRAND.telegram.personalHandle}</p>
             </div>
           </a>

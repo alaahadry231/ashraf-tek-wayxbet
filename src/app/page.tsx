@@ -7,7 +7,6 @@ import {
   Images,
   Users,
   UserCircle2,
-  Image as ImageIcon,
   ArrowLeft,
   Flame,
 } from "lucide-react";
@@ -54,18 +53,6 @@ const TELEGRAM_LINKS = [
     icon: Users,
   },
   {
-    href: BRAND.telegram.mainBotUrl,
-    title: "البوت الأساسي للبكجات",
-    subtitle: BRAND.telegram.mainBotHandle,
-    icon: Bot,
-  },
-  {
-    href: BRAND.telegram.picBotUrl,
-    title: "بوت تحويل الصور لرابط",
-    subtitle: BRAND.telegram.picBotHandle,
-    icon: ImageIcon,
-  },
-  {
     href: BRAND.telegram.personalUrl,
     title: "التواصل الشخصي",
     subtitle: BRAND.telegram.personalHandle,
@@ -76,16 +63,13 @@ const TELEGRAM_LINKS = [
 export default function HomePage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      {/* القسم الرئيسي (Hero) */}
       <section className="relative overflow-hidden rounded-3xl border border-[#262730] bg-[#111216]/90 px-6 py-14 text-center sm:px-12 sm:py-20">
-        {/* إضاءة خلفية حمراء نيونية */}
         <div
           className="pointer-events-none absolute left-1/2 top-0 h-72 w-72 -translate-x-1/2 -translate-y-1/3 rounded-full blur-3xl"
           style={{ background: "rgba(255, 30, 56, 0.25)" }}
         />
 
         <div className="relative mx-auto flex max-w-3xl flex-col items-center">
-          {/* الشعار الدائري مع توهج نيون */}
           <div className="relative mb-7">
             <div className="absolute -inset-2 rounded-full bg-[#FF1E38]/25 blur-xl" />
             <div className="relative h-32 w-32 overflow-hidden rounded-full border-[3px] border-[#FF1E38] shadow-[0_0_32px_rgba(255,30,56,0.55)] sm:h-40 sm:w-40">
@@ -97,13 +81,11 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* شارة صغيرة */}
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#FF1E38]/40 bg-[#FF1E38]/10 px-4 py-1.5 text-xs font-bold text-[#FF3B52]">
             <Flame className="h-3.5 w-3.5" />
             <span>المنصة الرسمية لمتابعة المباريات والبكجات</span>
           </div>
 
-          {/* العنوان الرئيسي */}
           <h1 className="text-4xl font-black tracking-tight text-white sm:text-6xl">
             {BRAND.shortName}
           </h1>
@@ -116,10 +98,9 @@ export default function HomePage() {
           </p>
 
           <p className="mt-5 max-w-xl text-sm leading-relaxed text-[#B3B3BC] sm:text-base">
-            تابع أقوى البكجات اليومية، جداول المباريات، ومعرض النتائج الموثقة مع أدوات وبوتات تيليغرام مخصصة لسرعة الوصول.
+            تابع أقوى البكجات اليومية، جداول المباريات، ومعرض النتائج الموثقة على تيليغرام.
           </p>
 
-          {/* الأزرار الرئيسية */}
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <a
               href={BRAND.telegram.channelUrl}
@@ -148,12 +129,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* أقسام الموقع */}
       <section className="mt-14">
         <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-xl font-extrabold text-white sm:text-2xl">
-            أقسام المنصة
-          </h2>
+          <h2 className="text-xl font-extrabold text-white sm:text-2xl">أقسام المنصة</h2>
           <span className="h-0.5 flex-1 mr-4 bg-gradient-to-l from-[#FF1E38]/60 to-transparent" />
         </div>
 
@@ -183,16 +161,15 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* روابط تيليغرام والبوتات */}
       <section className="mt-14">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-xl font-extrabold text-white sm:text-2xl">
-            قنواتنا وبوتاتنا على تيليغرام
+            روابطنا الرسمية على تيليغرام
           </h2>
           <span className="h-0.5 flex-1 mr-4 bg-gradient-to-l from-[#FF1E38]/60 to-transparent" />
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-3">
           {TELEGRAM_LINKS.map((item) => {
             const Icon = item.icon;
             return (
