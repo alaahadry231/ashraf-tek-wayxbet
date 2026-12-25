@@ -22,6 +22,11 @@ export const metadata: Metadata = {
   description:
     "منصة Ashraf Tek WayXbet لمتابعة المباريات، البكجات المميزة، وبوتات الخدمات السريعة على تيليغرام.",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/images/logo.jpg",
+    shortcut: "/images/logo.jpg",
+    apple: "/images/logo.jpg",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
