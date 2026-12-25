@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.ashraf_tek_wayxbet.twa",
+        "sha256_cert_fingerprints": ["FB:EC:A3:D3:55:86:2D:AA:95:99:5D:26:5B:46:DE:B6:90:7F:CA:24:AA:5A:B4:65:24:2A:23:D5:C0:C5:1F:11"]
+      }
+    }]
