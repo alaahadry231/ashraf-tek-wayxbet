@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Trophy, Clock } from "lucide-react";
+import { Trophy, Clock, Sparkles } from "lucide-react";
 import type { MatchItem } from "@/lib/matches";
+import MatchAnalysisModal from "@/components/MatchAnalysisModal";
 
 function formatTime(iso: string) {
   if (!iso) return "--:--";
@@ -28,6 +29,7 @@ export default function MatchesBoard({
 }) {
   const leagues = Array.from(new Set(matches.map((m) => m.league)));
   const [selectedLeague, setSelectedLeague] = useState<string>("all");
+  const [analyzingMatch, setAnalyzingMatch] = useState<MatchItem | null>(null);
 
   const filtered =
     selectedLeague === "all"
@@ -36,7 +38,6 @@ export default function MatchesBoard({
 
   return (
     <div>
-      {/* أزرار اليوم / الغد */}
       <div className="mb-6 flex flex-wrap items-center gap-2">
         <Link
           href="/matches"
@@ -60,7 +61,6 @@ export default function MatchesBoard({
         </Link>
       </div>
 
-      {/* فلتر البطولات */}
       {leagues.length > 1 && (
         <div className="mb-6 flex flex-wrap gap-2">
           <button
@@ -91,7 +91,6 @@ export default function MatchesBoard({
         </div>
       )}
 
-      {/* قائمة المباريات */}
       {filtered.length === 0 ? (
         <div className="card-surface rounded-2xl p-12 text-center">
           <Trophy className="mx-auto mb-3 h-10 w-10 text-[#FF3B52]/70" />
@@ -125,7 +124,6 @@ export default function MatchesBoard({
               </div>
 
               <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                {/* الفريق المضيف */}
                 <div className="flex items-center justify-end gap-2.5 text-left">
                   <span className="truncate text-sm font-extrabold text-white sm:text-base">
                     {m.homeName}
@@ -139,7 +137,6 @@ export default function MatchesBoard({
                   )}
                 </div>
 
-                {/* النتيجة أو التوقيت */}
                 <div className="min-w-[82px] rounded-xl border border-[#262730] bg-[#0A0A0D] px-3 py-1.5 text-center">
                   {m.homeScore !== null && m.awayScore !== null ? (
                     <span className="text-base font-black text-white" dir="ltr">
@@ -153,7 +150,6 @@ export default function MatchesBoard({
                   )}
                 </div>
 
-                {/* الفريق الضيف */}
                 <div className="flex items-center gap-2.5 text-right">
                   {m.awayLogo && (
                     <img
@@ -167,9 +163,28 @@ export default function MatchesBoard({
                   </span>
                 </div>
               </div>
+
+              {/* زر تحليل المباراة */}
+              <div className="mt-4 flex justify-center border-t border-[#262730] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setAnalyzingMatch(m)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#FF1E38]/40 bg-[#FF1E38]/12 px-5 py-2 text-xs font-extrabold text-[#FF3B52] transition hover:bg-[#FF1E38] hover:text-white hover:shadow-[0_0_16px_rgba(255,30,56,0.35)]"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>تحليل المباراة</span>
+                </button>
+              </div>
             </div>
           ))}
         </div>
+      )}
+
+      {analyzingMatch && (
+        <MatchAnalysisModal
+          match={analyzingMatch}
+          onClose={() => setAnalyzingMatch(null)}
+        />
       )}
     </div>
   );
