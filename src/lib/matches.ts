@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 export type MatchItem = {
   id: string;
   league: string;
@@ -32,6 +34,7 @@ function getDateParam(dayOffset: number): string {
 }
 
 export async function getMatchesForDay(dayOffset: 0 | 1): Promise<MatchItem[]> {
+  await connection();
   const dateParam = getDateParam(dayOffset);
 
   const results = await Promise.all(
