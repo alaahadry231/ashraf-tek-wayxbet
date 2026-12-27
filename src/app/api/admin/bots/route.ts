@@ -41,6 +41,40 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  const session = await getAdminSession();
+  if (!session) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+
+  try {
+    const body = await request.json();
+    const id = Number(body.id);
+    const name = String(body.name ?? "").trim();
+    const link = String(body.link ?? "").trim();
+    const description = String(body.description ?? "").trim() || null;
+    const image_url = String(body.image_url ?? "").trim() || null;
+
+    if (!id || !name || !link) {
+      return NextResponse.json({ error: "معرّف البوت والاسم والرابط مطلوبة" }, { status: 400 });
+    }
+
+    const [updated] = await sql`
+      UPDATE bots
+      SET name = ${name},
+          link = ${link},
+          description = ${description},
+          image_url = ${image_url}
+      WHERE id = ${id}
+      RETURNING *
+    `;
+    if (!updated) {
+      return NextResponse.json({ error: "البوت غير موجود" }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, bot: updated });
+  } catch {
+    return NextResponse.json({ error: "تعذّر تعديل البوت" }, { status: 500 });
+  }
+}
+
 export async function DELETE(request: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "غير مصرح" }, { status: 401 });

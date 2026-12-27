@@ -1,15 +1,23 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bell, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Bell, Bot, Loader2, Plus, Trash2 } from "lucide-react";
 
 type NotifRow = {
   id: number;
   title: string;
   body: string;
   link: string | null;
+  bot_id?: number | null;
+  bot_name?: string | null;
+  bot_link?: string | null;
   created_at: string;
+};
+
+type BotOption = {
+  id: number;
+  name: string;
 };
 
 export default function AdminNotificationsClient({
@@ -18,11 +26,24 @@ export default function AdminNotificationsClient({
   initialNotifications: NotifRow[];
 }) {
   const [items, setItems] = useState<NotifRow[]>(initialNotifications);
+  const [bots, setBots] = useState<BotOption[]>([]);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
+  const [selectedBotId, setSelectedBotId] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    fetch("/api/admin/bots")
+      .then((r) => r.json())
+      .then((data) => {
+        if (Array.isArray(data.bots)) {
+          setBots(data.bots);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -32,7 +53,12 @@ export default function AdminNotificationsClient({
       const res = await fetch("/api/admin/notifications", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, body, link }),
+        body: JSON.stringify({
+          title,
+          body,
+          link,
+          bot_id: selectedBotId ? Number(selectedBotId) : null,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -43,6 +69,7 @@ export default function AdminNotificationsClient({
       setTitle("");
       setBody("");
       setLink("");
+      setSelectedBotId("");
       setMessage("تم نشر الإشعار بنجاح!");
     } finally {
       setLoading(false);
@@ -91,6 +118,25 @@ export default function AdminNotificationsClient({
             dir="ltr"
           />
         </div>
+
+        <div>
+          <label className="mb-1.5 block text-xs font-bold text-[#B3B3BC]">
+            إرفاق بوت مع الإشعار (اختياري)
+          </label>
+          <select
+            value={selectedBotId}
+            onChange={(e) => setSelectedBotId(e.target.value)}
+            className="w-full rounded-xl border border-[#262730] bg-[#0A0A0D] px-4 py-2.5 text-sm text-white outline-none focus:border-[#FF1E38]"
+          >
+            <option value="">بدون بوت مرفق</option>
+            {bots.map((bot) => (
+              <option key={bot.id} value={bot.id}>
+                {bot.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <textarea
           rows={3}
           required
@@ -132,6 +178,12 @@ export default function AdminNotificationsClient({
               <div>
                 <h3 className="font-extrabold text-white">{n.title}</h3>
                 <p className="mt-1 text-sm text-[#B3B3BC]">{n.body}</p>
+                {n.bot_name && (
+                  <span className="mt-2 inline-flex items-center gap-1 rounded-lg border border-[#FF1E38]/40 bg-[#FF1E38]/10 px-2.5 py-1 text-[11px] font-bold text-[#FF3B52]">
+                    <Bot className="h-3 w-3" />
+                    <span>بوت مرفق: {n.bot_name}</span>
+                  </span>
+                )}
               </div>
               <button
                 type="button"

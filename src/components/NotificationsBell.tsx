@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, ExternalLink, X } from "lucide-react";
+import { Bell, Bot, ExternalLink, X } from "lucide-react";
 
 type Notif = {
   id: number;
   title: string;
   body: string;
   link: string | null;
+  bot_id?: number | null;
+  bot_name?: string | null;
+  bot_link?: string | null;
   created_at: string;
 };
 
@@ -51,6 +54,16 @@ export default function NotificationsBell() {
       }
       return next;
     });
+  }
+
+  function trackBotClick(botId?: number | null, botName?: string | null) {
+    if (!botId) return;
+    fetch("/api/bots/click", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ botId, botName: botName || "" }),
+      keepalive: true,
+    }).catch(() => {});
   }
 
   return (
@@ -97,17 +110,31 @@ export default function NotificationsBell() {
                   <p className="mt-1 text-xs leading-relaxed text-[#B3B3BC]">
                     {n.body}
                   </p>
-                  {n.link && (
-                    <a
-                      href={n.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#FF3B52] hover:underline"
-                    >
-                      <span>عرض التفاصيل</span>
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    {n.bot_link && (
+                      <a
+                        href={n.bot_link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => trackBotClick(n.bot_id, n.bot_name)}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#FF1E38] px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#FF3B52]"
+                      >
+                        <Bot className="h-3 w-3" />
+                        <span>تشغيل {n.bot_name || "البوت"}</span>
+                      </a>
+                    )}
+                    {n.link && (
+                      <a
+                        href={n.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF3B52] hover:underline"
+                      >
+                        <span>عرض التفاصيل</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Bot, ExternalLink, Loader2, Plus, Trash2 } from "lucide-react";
+import { ArrowRight, Bot, ExternalLink, Loader2, Pencil, Plus, Save, Trash2, X } from "lucide-react";
 
 type BotRow = {
   id: number;
@@ -15,6 +15,7 @@ type BotRow = {
 
 export default function AdminBotsClient({ initialBots }: { initialBots: BotRow[] }) {
   const [bots, setBots] = useState<BotRow[]>(initialBots);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
   const [imageUrl, setImageUrl] = useState("");
@@ -22,27 +23,56 @@ export default function AdminBotsClient({ initialBots }: { initialBots: BotRow[]
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  async function handleAdd(e: React.FormEvent) {
+  function resetForm() {
+    setEditingId(null);
+    setName("");
+    setLink("");
+    setImageUrl("");
+    setDescription("");
+  }
+
+  function startEdit(bot: BotRow) {
+    setEditingId(bot.id);
+    setName(bot.name);
+    setLink(bot.link);
+    setImageUrl(bot.image_url || "");
+    setDescription(bot.description || "");
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setMessage("");
     try {
+      const isEditing = editingId !== null;
       const res = await fetch("/api/admin/bots", {
-        method: "POST",
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, link, image_url: imageUrl, description }),
+        body: JSON.stringify({
+          ...(isEditing ? { id: editingId } : {}),
+          name,
+          link,
+          image_url: imageUrl,
+          description,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
         setMessage(`خطأ: ${data.error}`);
         return;
       }
-      setBots((prev) => [data.bot, ...prev]);
-      setName("");
-      setLink("");
-      setImageUrl("");
-      setDescription("");
-      setMessage("تم إضافة البوت بنجاح!");
+
+      if (isEditing) {
+        setBots((prev) => prev.map((b) => (b.id === editingId ? data.bot : b)));
+        resetForm();
+        setMessage("تم تعديل البوت بنجاح!");
+      } else {
+        setBots((prev) => [data.bot, ...prev]);
+        resetForm();
+        setMessage("تم إضافة البوت بنجاح!");
+      }
     } finally {
       setLoading(false);
     }
@@ -53,6 +83,7 @@ export default function AdminBotsClient({ initialBots }: { initialBots: BotRow[]
     const res = await fetch(`/api/admin/bots?id=${id}`, { method: "DELETE" });
     if (res.ok) {
       setBots((prev) => prev.filter((b) => b.id !== id));
+      if (editingId === id) resetForm();
       setMessage("تم حذف البوت.");
     }
   }
@@ -70,8 +101,22 @@ export default function AdminBotsClient({ initialBots }: { initialBots: BotRow[]
         <h1 className="text-2xl font-black text-white sm:text-3xl">إدارة البوتات</h1>
       </div>
 
-      <form onSubmit={handleAdd} className="card-surface mb-10 space-y-4 rounded-2xl p-6">
-        <h2 className="text-lg font-extrabold text-white">إضافة بوت جديد</h2>
+      <form onSubmit={handleSubmit} className="card-surface mb-10 space-y-4 rounded-2xl p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-extrabold text-white">
+            {editingId !== null ? "تعديل البوت" : "إضافة بوت جديد"}
+          </h2>
+          {editingId !== null && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#262730] bg-[#0A0A0D] px-3 py-1.5 text-xs font-bold text-[#B3B3BC] hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>إلغاء التعديل</span>
+            </button>
+          )}
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <input
             type="text"
@@ -112,8 +157,14 @@ export default function AdminBotsClient({ initialBots }: { initialBots: BotRow[]
             disabled={loading}
             className="flex items-center gap-2 rounded-xl bg-[#FF1E38] px-6 py-2.5 text-sm font-extrabold text-white transition hover:bg-[#FF3B52] disabled:opacity-60"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            <span>إضافة البوت</span>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : editingId !== null ? (
+              <Save className="h-4 w-4" />
+            ) : (
+              <Plus className="h-4 w-4" />
+            )}
+            <span>{editingId !== null ? "حفظ التعديلات" : "إضافة البوت"}</span>
           </button>
         </div>
         {message && (
@@ -136,16 +187,24 @@ export default function AdminBotsClient({ initialBots }: { initialBots: BotRow[]
               key={bot.id}
               className="card-surface flex flex-col justify-between gap-4 rounded-2xl p-4 sm:flex-row sm:items-center"
             >
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FF1E38]/12 text-[#FF3B52]">
-                  <Bot className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="font-extrabold text-white">{bot.name}</h3>
-                  <p className="text-xs text-[#B3B3BC]" dir="ltr">{bot.link}</p>
+              <div className="flex min-w-0 items-center gap-3">
+                {bot.image_url ? (
+                  <img
+                    src={bot.image_url}
+                    alt={bot.name}
+                    className="h-11 w-11 shrink-0 rounded-xl border border-[#262730] object-cover"
+                  />
+                ) : (
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FF1E38]/12 text-[#FF3B52]">
+                    <Bot className="h-5 w-5" />
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <h3 className="truncate font-extrabold text-white">{bot.name}</h3>
+                  <p className="truncate text-xs text-[#B3B3BC]" dir="ltr">{bot.link}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <a
                   href={bot.link}
                   target="_blank"
@@ -155,6 +214,14 @@ export default function AdminBotsClient({ initialBots }: { initialBots: BotRow[]
                   <ExternalLink className="h-3.5 w-3.5" />
                   <span>فتح</span>
                 </a>
+                <button
+                  type="button"
+                  onClick={() => startEdit(bot)}
+                  className="flex items-center gap-1.5 rounded-lg border border-[#FF1E38]/40 bg-[#FF1E38]/10 px-3 py-2 text-xs font-bold text-[#FF3B52] hover:bg-[#FF1E38] hover:text-white"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  <span>تعديل</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => handleDelete(bot.id)}
