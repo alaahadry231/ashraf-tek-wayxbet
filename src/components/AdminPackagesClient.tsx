@@ -14,6 +14,8 @@ import {
   Clock,
   CheckCircle2,
   XCircle,
+  Pencil,
+  Save,
 } from "lucide-react";
 
 type PackageRow = {
@@ -42,6 +44,7 @@ export default function AdminPackagesClient({
   initialPackages: PackageRow[];
 }) {
   const [packages, setPackages] = useState<PackageRow[]>(initialPackages);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [title, setTitle] = useState("");
   const [rate, setRate] = useState("");
   const [code, setCode] = useState("");
@@ -66,54 +69,103 @@ export default function AdminPackagesClient({
     );
   }
 
-  async function handleAdd(e: React.FormEvent) {
+  function resetForm() {
+    setEditingId(null);
+    setTitle("");
+    setRate("");
+    setCode("");
+    setImageUrls([""]);
+    setDescription("");
+  }
+
+  function startEdit(pkg: PackageRow) {
+    const existingImages =
+      pkg.image_urls && pkg.image_urls.length > 0
+        ? pkg.image_urls
+        : pkg.image_url
+          ? [pkg.image_url]
+          : [""];
+
+    setEditingId(pkg.id);
+    setTitle(pkg.title);
+    setRate(pkg.odds || "");
+    setCode(pkg.price || "");
+    setImageUrls(existingImages);
+    setDescription(pkg.description || "");
+    setMessage("");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setMessage("");
 
     const cleanedUrls = imageUrls.map((u) => u.trim()).filter(Boolean);
+    const isEditing = editingId !== null;
 
     try {
       const res = await fetch("/api/admin/packages", {
-        method: "POST",
+        method: isEditing ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          odds: rate,
-          price: code,
-          image_urls: cleanedUrls,
-          description,
-          sendToChannel,
-        }),
+        body: JSON.stringify(
+          isEditing
+            ? {
+                id: editingId,
+                title,
+                odds: rate,
+                price: code,
+                image_urls: cleanedUrls,
+                description,
+              }
+            : {
+                title,
+                odds: rate,
+                price: code,
+                image_urls: cleanedUrls,
+                description,
+                sendToChannel,
+              }
+        ),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        setMessage(`خطأ: ${data.error || "تعذّر الإضافة"}`);
+        setMessage(`خطأ: ${data.error || "تعذّر الحفظ"}`);
         return;
       }
 
-      setPackages((prev) => [
-        {
-          ...data.pkg,
-          telegram_message_id: data.telegram?.messageId ?? null,
-        },
-        ...prev,
-      ]);
-      setTitle("");
-      setRate("");
-      setCode("");
-      setImageUrls([""]);
-      setDescription("");
-
-      if (sendToChannel && data.telegram) {
-        setMessage(
-          data.telegram.sent
-            ? "تم حفظ البكج وإرساله للقناة بحالة (قيد الانتظار)!"
-            : `تم حفظ البكج، لكن تعذّر الإرسال للقناة: ${data.telegram.reason}`
+      if (isEditing) {
+        setPackages((prev) =>
+          prev.map((p) => (p.id === editingId ? data.pkg : p))
         );
+        resetForm();
+        if (data.telegram?.edited) {
+          setMessage("تم تعديل البكج بالموقع وبالقناة تلقائياً!");
+        } else {
+          setMessage(
+            `تم تعديل البكج بالموقع. (تيليغرام: ${data.telegram?.reason || "لم يتعدّل"})`
+          );
+        }
       } else {
-        setMessage("تم حفظ البكج بنجاح بحالة (قيد الانتظار)!");
+        setPackages((prev) => [
+          {
+            ...data.pkg,
+            telegram_message_id: data.telegram?.messageId ?? null,
+          },
+          ...prev,
+        ]);
+        resetForm();
+
+        if (sendToChannel && data.telegram) {
+          setMessage(
+            data.telegram.sent
+              ? "تم حفظ البكج وإرساله للقناة بحالة (قيد الانتظار)!"
+              : `تم حفظ البكج، لكن تعذّر الإرسال للقناة: ${data.telegram.reason}`
+          );
+        } else {
+          setMessage("تم حفظ البكج بنجاح بحالة (قيد الانتظار)!");
+        }
       }
     } finally {
       setLoading(false);
@@ -174,6 +226,7 @@ export default function AdminPackagesClient({
     const res = await fetch(`/api/admin/packages?id=${id}`, { method: "DELETE" });
     if (res.ok) {
       setPackages((prev) => prev.filter((p) => p.id !== id));
+      if (editingId === id) resetForm();
       setMessage("تم حذف البكج.");
     }
   }
@@ -193,9 +246,23 @@ export default function AdminPackagesClient({
         </div>
       </div>
 
-      {/* فورم إضافة بكج جديد */}
-      <form onSubmit={handleAdd} className="card-surface mb-10 rounded-2xl p-6 space-y-4">
-        <h2 className="text-lg font-extrabold text-white">إضافة بكج جديد</h2>
+      {/* فورم إضافة / تعديل بكج */}
+      <form onSubmit={handleSubmit} className="card-surface mb-10 rounded-2xl p-6 space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold text-white">
+            {editingId !== null ? "تعديل البكج" : "إضافة بكج جديد"}
+          </h2>
+          {editingId !== null && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#262730] bg-[#0A0A0D] px-3 py-1.5 text-xs font-bold text-[#B3B3BC] transition hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>إلغاء التعديل</span>
+            </button>
+          )}
+        </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <input
@@ -268,23 +335,35 @@ export default function AdminPackagesClient({
         />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#B3B3BC]">
-            <input
-              type="checkbox"
-              checked={sendToChannel}
-              onChange={(e) => setSendToChannel(e.target.checked)}
-              className="h-4 w-4 accent-[#FF1E38]"
-            />
-            <span>إرسال البكج فوراً لقناة تيليغرام</span>
-          </label>
+          {editingId === null ? (
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-[#B3B3BC]">
+              <input
+                type="checkbox"
+                checked={sendToChannel}
+                onChange={(e) => setSendToChannel(e.target.checked)}
+                className="h-4 w-4 accent-[#FF1E38]"
+              />
+              <span>إرسال البكج فوراً لقناة تيليغرام</span>
+            </label>
+          ) : (
+            <p className="text-xs font-semibold text-[#B3B3BC]">
+              سيتم تحديث الرسالة تلقائياً في قناة تيليغرام إذا كانت مرتبطة.
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={loading}
             className="flex items-center gap-2 rounded-xl bg-[#FF1E38] px-6 py-2.5 text-sm font-extrabold text-white shadow-[0_0_18px_rgba(255,30,56,0.35)] transition hover:bg-[#FF3B52] disabled:opacity-60"
           >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-            <span>حفظ البكج</span>
+            {loading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : editingId !== null ? (
+              <Save className="h-4 w-4" />
+            ) : (
+              <Plus className="h-4 w-4" />
+            )}
+            <span>{editingId !== null ? "حفظ التعديلات" : "حفظ البكج"}</span>
           </button>
         </div>
 
@@ -324,7 +403,7 @@ export default function AdminPackagesClient({
               >
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-4">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#FF1E38]/10 text-[#FF3B52]">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#FF1E38]/10 text-[#FF3B52]">
                       <Package className="h-6 w-6" />
                     </div>
                     <div>
@@ -338,6 +417,14 @@ export default function AdminPackagesClient({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startEdit(pkg)}
+                      className="flex items-center gap-1.5 rounded-lg border border-[#FF1E38]/40 bg-[#FF1E38]/10 px-3 py-2 text-xs font-bold text-[#FF3B52] transition hover:bg-[#FF1E38] hover:text-white"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      <span>تعديل</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleSendExisting(pkg.id)}

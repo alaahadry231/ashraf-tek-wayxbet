@@ -133,7 +133,11 @@ async function editPackageInTelegram(pkg: any) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.ok) {
-    return { edited: false, reason: data?.description || "فشل تعديل رسالة القناة" };
+    const desc = String(data?.description || "");
+    if (desc.toLowerCase().includes("message is not modified")) {
+      return { edited: true };
+    }
+    return { edited: false, reason: desc || "فشل تعديل رسالة القناة" };
   }
   return { edited: true };
 }
@@ -220,11 +224,44 @@ export async function PATCH(request: Request) {
   try {
     const body = await request.json();
     const id = Number(body.id);
-    const status = normalizeStatus(body.status);
     if (!id) {
       return NextResponse.json({ error: "معرّف غير صالح" }, { status: 400 });
     }
 
+    // تعديل تفاصيل البكج الكاملة
+    if (body.title !== undefined) {
+      const title = String(body.title ?? "").trim();
+      const description = String(body.description ?? "").trim() || null;
+      const odds = String(body.odds ?? "").trim() || null;
+      const price = String(body.price ?? "").trim() || null;
+      const imageUrls = normalizeUrls(body.image_urls, body.image_url);
+      const firstImage = imageUrls[0] ?? null;
+
+      if (!title) {
+        return NextResponse.json({ error: "عنوان البكج مطلوب" }, { status: 400 });
+      }
+
+      const [updated] = await sql`
+        UPDATE packages
+        SET title = ${title},
+            description = ${description},
+            odds = ${odds},
+            price = ${price},
+            image_url = ${firstImage},
+            image_urls = ${imageUrls}
+        WHERE id = ${id}
+        RETURNING *
+      `;
+      if (!updated) {
+        return NextResponse.json({ error: "البكج غير موجود" }, { status: 404 });
+      }
+
+      const telegram = await editPackageInTelegram(updated);
+      return NextResponse.json({ ok: true, pkg: updated, telegram });
+    }
+
+    // تعديل الحالة فقط
+    const status = normalizeStatus(body.status);
     const [updated] = await sql`
       UPDATE packages
       SET status = ${status}
@@ -238,7 +275,7 @@ export async function PATCH(request: Request) {
     const telegram = await editPackageInTelegram(updated);
     return NextResponse.json({ ok: true, pkg: updated, telegram });
   } catch {
-    return NextResponse.json({ error: "تعذّر تحديث الحالة" }, { status: 500 });
+    return NextResponse.json({ error: "تعذّر تحديث البكج" }, { status: 500 });
   }
 }
 
