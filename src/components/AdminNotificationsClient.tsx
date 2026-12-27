@@ -177,7 +177,7 @@ export default function AdminNotificationsClient({
             >
               <div>
                 <h3 className="font-extrabold text-white">{n.title}</h3>
-                <p className="mt-1 text-sm text-[#B3B3BC]">{n.body}</p>
+                <p className="mt-1 whitespace-pre-line text-sm text-[#B3B3BC]">{n.body}</p>
                 {n.bot_name && (
                   <span className="mt-2 inline-flex items-center gap-1 rounded-lg border border-[#FF1E38]/40 bg-[#FF1E38]/10 px-2.5 py-1 text-[11px] font-bold text-[#FF3B52]">
                     <Bot className="h-3 w-3" />

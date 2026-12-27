@@ -107,9 +107,10 @@ export default function NotificationsBell() {
                   className="rounded-xl border border-[#262730] bg-[#0A0A0D] p-3"
                 >
                   <p className="text-xs font-extrabold text-white">{n.title}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-[#B3B3BC]">
-                    {n.body}
-                  </p>
+                  <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#B3B3BC]">
+  {n.body}
+</p>
+
                   <div className="mt-2.5 flex flex-wrap items-center gap-2">
                     {n.bot_link && (
                       <a
